@@ -706,20 +706,25 @@ export async function loadScopeKeys(
 /**
  * Tell the others this device opened and checked these versions (0170): the
  * waiting lists go by it, so a junk envelope from someone else no longer makes
- * me look served. Once per version and device; best effort.
+ * me look served. Once per version and device; best effort. The receipt is
+ * per identity, the mark per device: a fresh device store sends again, and
+ * ON CONFLICT DO NOTHING keeps that from a 409 per version in the console.
  */
 async function sendReceipts(d: RingDeps, ready: VaultReady, scope: KeyScope, scopeId: string, versions: number[]) {
   for (const v of versions) {
     const mark = `rcpt:${d.userId}:${ready.identityId}:${scope}:${scopeId}:${v}`;
     if (await d.kv.get<boolean>(mark)) continue;
-    const { error } = await d.supabase.from("key_receipts").insert({
-      scope,
-      scope_id: scopeId,
-      version: v,
-      recipient: d.userId,
-      recipient_identity: ready.identityId,
-    });
-    if (!error || (error as { code?: string }).code === "23505") await d.kv.set(mark, true);
+    const { error } = await d.supabase.from("key_receipts").upsert(
+      {
+        scope,
+        scope_id: scopeId,
+        version: v,
+        recipient: d.userId,
+        recipient_identity: ready.identityId,
+      },
+      { onConflict: "scope,scope_id,version,recipient_identity", ignoreDuplicates: true },
+    );
+    if (!error) await d.kv.set(mark, true);
   }
 }
 

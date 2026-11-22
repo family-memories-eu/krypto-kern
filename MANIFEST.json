@@ -1,7 +1,7 @@
 {
   "source": "Family Memories app (private repository)",
-  "sourceCommit": "d2488fe26f39ccd0647261e9c73b0634c9decffc",
-  "sourceCommitDate": "2026-11-20T14:23:19+01:00",
+  "sourceCommit": "fa87b2406945b0ce8fe28c889309aaffe3a98150",
+  "sourceCommitDate": "2026-11-22T09:35:10+01:00",
   "files": {
     "src/lib/e2e/akWrap.ts": {
       "sha256": "543362a471eaa4f8391ca3b40a91c8855a88a104c81d3b32f1826649094c16bf"
@@ -25,7 +25,7 @@
       "sha256": "29e046b789cfced58cd95c10417344d722641c4dafbe68bb4e2115eea1eb1085"
     },
     "src/lib/e2e/keyRing.ts": {
-      "sha256": "3c5b54da8eb27d9ac7048102741e620ace7dc9b3517a48c3289eb6aab66cff02"
+      "sha256": "3aa080b52c1217ec8fd492a6bca3d0efe2d593342c8696f137caf6c0518e678f"
     },
     "src/lib/e2e/linkSig.ts": {
       "sha256": "f81c04b1429a13f489b7ee8509adf3bdae49a3787db5afc801e507cf726a579d"
