@@ -22,6 +22,10 @@ export const ROW_COLUMNS = {
   // each (`head`, `page`); no plaintext column to replace.
   book_drafts: {},
   book_draft_pages: {},
+  // Persons (0209, „Fragen an …“ Etappe 2): the whole person is one sealed
+  // field `person`, a tag's box one field `box`; no plaintext column to replace.
+  persons: {},
+  person_tags: {},
 } as const;
 
 export type SealedTable = keyof typeof ROW_COLUMNS;
@@ -67,6 +71,15 @@ export const ROW_V2 = {
   // (the database's composite key holds family and author as well).
   book_drafts: { refs: [], author: "created_by", signers: "authorOrOwner" },
   book_draft_pages: { refs: ["draft_id"], author: "created_by", signers: "authorOrOwner" },
+  // Persons (0209): read by the whole family, written by the creator or the
+  // owner (RLS + signer rule). The link to an account (linked_profile_id,
+  // link_confirmed_at) is NOT bound: the linked account itself confirms or
+  // declines it without resealing the person — the server could show a person
+  // as linked to another member; named as a limit in design §10.
+  persons: { refs: [], author: "created_by", signers: "authorOrOwner" },
+  // A tag binds whom and where: the server cannot move a box onto another
+  // photo, story or person unnoticed.
+  person_tags: { refs: ["person_id", "photo_id", "story_id"], author: "created_by", signers: "authorOrOwner" },
   content_translations: {
     refs: ["source_table", "source_id", "source_column", "target_locale"],
     author: null,
