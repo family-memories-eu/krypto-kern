@@ -26,6 +26,11 @@ export const ROW_COLUMNS = {
   // field `person`, a tag's box one field `box`; no plaintext column to replace.
   persons: {},
   person_tags: {},
+  // Interviews (0210, Etappe 3a): an interview is one sealed field `interview`
+  // (intake, own/struck/restored questions), an answer one field `answer`
+  // (chosen chips, the Steckbrief's short answer).
+  interviews: {},
+  interview_answers: {},
 } as const;
 
 export type SealedTable = keyof typeof ROW_COLUMNS;
@@ -80,6 +85,12 @@ export const ROW_V2 = {
   // A tag binds whom and where: the server cannot move a box onto another
   // photo, story or person unnoticed.
   person_tags: { refs: ["person_id", "photo_id", "story_id"], author: "created_by", signers: "authorOrOwner" },
+  // An interview is the family's: every member may change its intake and own
+  // questions (0210), so any member signs. It binds its person.
+  interviews: { refs: ["person_id"], author: null, signers: "member" },
+  // An answer binds where it belongs and what it is: the server cannot move it
+  // to another question or interview, flip answered/skipped, or swap the story.
+  interview_answers: { refs: ["interview_id", "question_key", "state", "story_id"], author: "recorded_by", signers: "authorOrOwner" },
   content_translations: {
     refs: ["source_table", "source_id", "source_column", "target_locale"],
     author: null,
