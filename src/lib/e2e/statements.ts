@@ -45,7 +45,7 @@ import {
 // --- Invitations ------------------------------------------------------------
 
 export type InvitationStatement = {
-  scope: "family" | "story";
+  scope: "family" | "story" | "interview";
   scopeId: string;
   invitationId: string;
   email: string;
@@ -95,7 +95,7 @@ export function verifyVouch(voucherPub: PublicAccountKey, v: VouchStatement, sig
  * vouch lets another device release exactly that version without asking
  * again — after a rotation it counts for nothing (someone who left).
  */
-export type ScopeVouchStatement = VouchStatement & { scope: "family" | "story"; scopeId: string; version: number };
+export type ScopeVouchStatement = VouchStatement & { scope: "family" | "story" | "interview"; scopeId: string; version: number };
 const CTX_SCOPE_VOUCH = "fm/vouch/v2";
 
 export function signScopeVouch(voucherAk: AccountKey, v: ScopeVouchStatement): Bytes {
@@ -112,7 +112,7 @@ export function verifyScopeVouch(voucherPub: PublicAccountKey, v: ScopeVouchStat
  * key (keyRing.ts). A recipient takes only a key that matches, whoever sealed
  * the envelope: a member slipping in another key for a newcomer gets nowhere.
  */
-export type KeyCommitStatement = { scope: "family" | "story" | "avatar"; scopeId: string; version: number; commit: Uint8Array };
+export type KeyCommitStatement = { scope: "family" | "story" | "avatar" | "interview"; scopeId: string; version: number; commit: Uint8Array };
 const CTX_KEY_COMMIT = "fm/key-commit-sig/v1";
 
 export function signKeyCommit(creatorAk: AccountKey, c: KeyCommitStatement): Bytes {

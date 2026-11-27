@@ -1,7 +1,7 @@
 {
   "source": "Family Memories app (private repository)",
-  "sourceCommit": "264d03fe87f95ef382a938e0c40be3e76a3299cf",
-  "sourceCommitDate": "2026-11-22T17:34:10+01:00",
+  "sourceCommit": "489e15f751e2e6960395f4f3cfa0c17b2c20ebcb",
+  "sourceCommitDate": "2026-11-27T18:19:01+01:00",
   "files": {
     "src/lib/e2e/akWrap.ts": {
       "sha256": "543362a471eaa4f8391ca3b40a91c8855a88a104c81d3b32f1826649094c16bf"
@@ -16,7 +16,7 @@
       "sha256": "3104134efa766d86aa44507fbac7bbe0564145630a95c0987e40cb9523602465"
     },
     "src/lib/e2e/envelope.ts": {
-      "sha256": "170cb94e11ebbd734a4f2676849a1f7625210cd9421aa89a2c41392316f3a1c3"
+      "sha256": "86f345104bd7e3e6dfb514d03bdbce1d509b03158cd6dc444b599a1342bc601a"
     },
     "src/lib/e2e/hpke.ts": {
       "sha256": "4411f7c5dba7226c2fa94a155368d104c8c65b58a4f3fd6eafec2d4be5f66d43"
@@ -25,7 +25,7 @@
       "sha256": "29e046b789cfced58cd95c10417344d722641c4dafbe68bb4e2115eea1eb1085"
     },
     "src/lib/e2e/keyRing.ts": {
-      "sha256": "3aa080b52c1217ec8fd492a6bca3d0efe2d593342c8696f137caf6c0518e678f"
+      "sha256": "6b3c66a031dc048af56b777891958f35767907b3474744af72dc16e2927ee089"
     },
     "src/lib/e2e/linkSig.ts": {
       "sha256": "f81c04b1429a13f489b7ee8509adf3bdae49a3787db5afc801e507cf726a579d"
@@ -37,7 +37,7 @@
       "sha256": "fca6e764ef2e8aad10792d33eff7966f6a640ae4f8b0371d06b1bf91e1dfc03e"
     },
     "src/lib/e2e/objectKey.ts": {
-      "sha256": "f996a2f76d17adbdd52d4ab608e3e13420d75b3654ab1c06693396fa4a46c9dd"
+      "sha256": "5d3d4f183c8f1ac845fb74fde5bb7d7eb154267fae4e0901d3491b203e1fccd8"
     },
     "src/lib/e2e/recoveryCode.ts": {
       "sha256": "75aca1dfa2274db6d9a01087840d8f8a787beff6de90c24d84cf5cdb5d07be2f"
@@ -61,7 +61,7 @@
       "sha256": "e3ea3123fb6d2145f2a43ebb48eae79a918b93a78f17c902fca0957d57730d4d"
     },
     "src/lib/e2e/statements.ts": {
-      "sha256": "379c851ff6179eee3d2e8b5af6de8ba53016b7e3286e622db8e3dde1fb1977df"
+      "sha256": "81c6a15b95b18782e261eec20eab5390c2e468a5c5098b06e4bd1faca843d3f7"
     },
     "src/lib/e2e/tagIndex.ts": {
       "sha256": "dee7d9602e457d88b2b21f74af7469984363a482eeab19f64259455683dcd78c"

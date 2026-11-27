@@ -15,7 +15,8 @@ import { E2eError, encodeFields, type Bytes } from "./bytes";
 import { hpkeOpen, hpkeSeal } from "./hpke";
 import { sign, verify, type AccountKey, type PublicAccountKey } from "./identity";
 
-export type KeyScope = "family" | "story" | "avatar";
+// "interview" (0211): one interview of „Fragen an …“, held by the family and its guest.
+export type KeyScope = "family" | "story" | "avatar" | "interview";
 
 export type Envelope = {
   scope: KeyScope;

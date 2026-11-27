@@ -22,7 +22,7 @@
 
 import { encodeFields, own } from "./bytes";
 
-export type ObjectScope = "family" | "story";
+export type ObjectScope = "family" | "story" | "interview";
 
 export type ObjectRef = {
   scope: ObjectScope;

@@ -1310,7 +1310,7 @@ export async function adoptVouched(
  * at once in releasePending.
  */
 export async function myScopes(d: RingDeps): Promise<{ scope: ContentScope; scopeId: string }[]> {
-  const { data, error } = await d.supabase.from("key_scope_state").select("scope, scope_id").in("scope", ["family", "story"]);
+  const { data, error } = await d.supabase.from("key_scope_state").select("scope, scope_id").in("scope", ["family", "story", "interview"]);
   if (error) throw error;
   return ((data ?? []) as { scope: ContentScope; scope_id: string }[]).map((r) => ({ scope: r.scope, scopeId: r.scope_id }));
 }
