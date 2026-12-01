@@ -971,6 +971,34 @@ export async function foundingKey(
 }
 
 /**
+ * The first key of a scope THIS device just made the row of — a collaborative
+ * story, an interview (H1, internal review 01.12.2026). Nobody else's version
+ * may be taken: a server that slips in v1 first (its own account, commitment
+ * and envelope) would otherwise be opened on first use, and every word written
+ * here sealed under its key; an honest member's device the server named keeper
+ * would do the same with ITS key. So this device never takes a first use in
+ * this scope, and the version it writes under must be its own.
+ */
+export async function makeOwnFirstKey(d: RingDeps, ready: VaultReady, scope: ContentScope, scopeId: string): Promise<void> {
+  // No first use here from now on (loadScopeKeys pass 2): I made this scope.
+  await d.kv.set(`held:${d.userId}:${scope}:${scopeId}`, true);
+  const foreign = async () => {
+    const { data, error } = await d.supabase.from("key_versions").select("version, created_by").eq("scope", scope).eq("scope_id", scopeId);
+    if (error) throw error;
+    return ((data ?? []) as { version: number; created_by: string | null }[]).some((v) => v.created_by !== d.userId);
+  };
+  if (await foreign()) throw new Error("makeOwnFirstKey: a version I did not make");
+  await ensureScopeKey(d, ready, scope, scopeId);
+  // The version to write under is mine — and one this device holds.
+  const { data: st, error } = await d.supabase.from("key_scope_state").select("current_version").eq("scope", scope).eq("scope_id", scopeId).maybeSingle();
+  if (error) throw error;
+  const current = (st as { current_version: number | null } | null)?.current_version ?? null;
+  if (await foreign()) throw new Error("makeOwnFirstKey: a version I did not make");
+  const { keys } = await loadScopeKeys(d, ready, scope, scopeId);
+  if (current === null || !keys.has(current)) throw new Error("makeOwnFirstKey: no own current key");
+}
+
+/**
  * Make sure the scope HAS a current key that nobody who left knows — the
  * owner's device creates the first family key of a pilot family when it opens
  * (Etappe 2, 0133), and the next one after someone left (Etappe 4, design §7).
