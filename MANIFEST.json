@@ -1,7 +1,7 @@
 {
   "source": "Family Memories app (private repository)",
-  "sourceCommit": "6982d3e65e8a38d981d038e9dddf03b493db0afe",
-  "sourceCommitDate": "2026-12-01T19:03:24+01:00",
+  "sourceCommit": "c42b75c7399c7bb8b1ccd67740095ad060b31006",
+  "sourceCommitDate": "2026-12-02T20:24:39+01:00",
   "files": {
     "src/lib/e2e/akWrap.ts": {
       "sha256": "543362a471eaa4f8391ca3b40a91c8855a88a104c81d3b32f1826649094c16bf"
@@ -25,7 +25,7 @@
       "sha256": "29e046b789cfced58cd95c10417344d722641c4dafbe68bb4e2115eea1eb1085"
     },
     "src/lib/e2e/keyRing.ts": {
-      "sha256": "31744c30636876ad3430e9650f5b1bbdfa0aed606a7734008e998b4750ed5d43"
+      "sha256": "1f097c044a8bd4a8a79126d3cf64a70aab72683e794932b67a606a1dccd23688"
     },
     "src/lib/e2e/linkSig.ts": {
       "sha256": "f81c04b1429a13f489b7ee8509adf3bdae49a3787db5afc801e507cf726a579d"
@@ -58,7 +58,7 @@
       "sha256": "6b01dd8192eed4156b510437cf0d3cd1723802529a2a90721f97bd38fb1f293e"
     },
     "src/lib/e2e/rowVerify.ts": {
-      "sha256": "e3ea3123fb6d2145f2a43ebb48eae79a918b93a78f17c902fca0957d57730d4d"
+      "sha256": "ad4a6aebcd05a647ac8ea0987c8d3b406166f2eea55d5e6bcbb887df95001028"
     },
     "src/lib/e2e/statements.ts": {
       "sha256": "81c6a15b95b18782e261eec20eab5390c2e468a5c5098b06e4bd1faca843d3f7"
@@ -70,7 +70,7 @@
       "sha256": "9e7259b7f871d0e219f96ca1366189ffcfce6f1ae4b7457b4b379f56942c0c98"
     },
     "src/lib/e2e/trustStore.ts": {
-      "sha256": "32d23de2431222e44a756add8c49d9057be5965f64a5df8f53d76d9098d0498e"
+      "sha256": "8f17c79a36114498364a18d7bedd1c8a9c2250f200bb6bf4c1df9ea4b4fda89c"
     },
     "src/lib/e2e/vault.ts": {
       "sha256": "66026bd192d25fa058a96d336b24bb30497f712257ab463df5f051865b941915"

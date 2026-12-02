@@ -56,8 +56,11 @@ import {
   observe,
   restoreRolledBack,
   rolledBackTo,
+  tofuScopeOf,
+  trustedIn,
   trustedKey,
   withOrigin,
+  withTofuScope,
   type TrustStore,
 } from "./trustStore";
 import { akOriginOf, type VaultReady } from "./vault";
@@ -515,8 +518,17 @@ export async function loadScopeKeys(
     }
   }
 
+  // A first-use key counts only in the scope it was taken in (P11-7). A profile
+  // picture's key comes from its own person anyway, and is never taken on first use.
+  const tag = tofuScopeOf(scope, scopeId);
+  const trustedHere = (s: TrustStore, userId: string) => {
+    const e = s.entries[userId];
+    return scope === "avatar" ? e : trustedIn(e, tag) ? e : undefined;
+  };
+
   // Pass 1: trusted senders (and myself) — EVERY envelope, not just the first
-  // that opens: two senders may have sealed different keys (S-07).
+  // that opens: two senders may have sealed different keys (S-07). A first use
+  // from elsewhere is handled like a sender new to this device.
   const unknown: { r: EnvelopeRow; idRow: IdentityRow }[] = [];
   const changed: { r: EnvelopeRow; idRow: IdentityRow }[] = [];
   for (const r of rows) {
@@ -528,7 +540,7 @@ export async function loadScopeKeys(
     if (!idRow || idRow.user_id !== r.sender) continue;
     const pub = pubOf(idRow);
     const fp = await fingerprint(pub);
-    const entry = stored.entries[r.sender];
+    const entry = trustedHere(stored, r.sender);
     // Unknown or changed senders only matter for a version still without a key.
     if (keys.has(r.version) && (!entry || (entry.fingerprint !== fp && !entry.previous.includes(fp)))) continue;
     // An earlier key only for versions older than the current one AND not newer
@@ -568,11 +580,11 @@ export async function loadScopeKeys(
       // Every envelope, as in pass 1 — a conflict must be seen (S-07).
       for (const { r, idRow } of [...unknown, ...changed]) {
         const pub = pubOf(idRow);
-        if (store.entries[r.sender]?.fingerprint === (await fingerprint(pub))) await tryOpen(r, pub);
+        if (trustedHere(store, r.sender)?.fingerprint === (await fingerprint(pub))) await tryOpen(r, pub);
       }
     }
   }
-  const stillUnknown = unknown.filter(({ r }) => !store.entries[r.sender]);
+  const stillUnknown = unknown.filter(({ r }) => !trustedHere(store, r.sender));
 
   // Pass 2: newcomer only — and never for a profile picture: seeing someone's
   // picture must not be how this device first comes to trust their key. Since
@@ -593,15 +605,18 @@ export async function loadScopeKeys(
     // commitment (or the creator) must pick — not whichever came first (S-07).
     for (const { r, idRow } of stillUnknown) {
       // Taken on first use — marked so: it opens this envelope, but never earns
-      // a silent release or counts as a voucher anywhere (S-18).
+      // a silent release or counts as a voucher anywhere (S-18), and opens
+      // envelopes only in this scope (P11-7). A first use from elsewhere with
+      // the same key gets this scope added.
       const seen = await observe(
         store,
         { userId: r.sender, identityId: idRow.id, pub: pubOf(idRow), selfSig: fromPgBytea(idRow.self_sig) },
         new Date(),
         "tofu",
+        tag,
       );
       if (seen.status !== "new" && seen.status !== "known") continue;
-      if (await tryOpen(r, pubOf(idRow))) store = seen.store;
+      if (await tryOpen(r, pubOf(idRow))) store = withTofuScope(seen.store, r.sender, tag);
     }
     if (store !== beforePass2) await mergeIntoTrustStore(d.kv, d.userId, store);
   } else {
@@ -1318,7 +1333,11 @@ export async function adoptVouched(
       new Date(),
       "vouched",
     );
-    if (seen.status !== "new" && seen.status !== "changed") continue;
+    // Known only as a first use from another scope (P11-7): a vouch here adds
+    // this scope — and leaves it a first use (S-18).
+    const elsewhere =
+      seen.status === "known" && !!ctx && ctx.scope !== "avatar" && !trustedIn(next.entries[c.userId], tofuScopeOf(ctx.scope, ctx.scopeId));
+    if (seen.status !== "new" && seen.status !== "changed" && !elsewhere) continue;
     const fp = await fingerprint(c.pub);
     const vouched = rows.some((r) => {
       if (r.subject !== c.userId || r.subject_identity !== c.identityId || r.voucher === c.userId) return false;
@@ -1326,7 +1345,9 @@ export async function adoptVouched(
       const voucher = r.voucher === d.userId ? me : trustedKey(next, r.voucher);
       return !!voucher && verifyVouch(voucher, { subject: c.userId, subjectIdentity: c.identityId, fingerprint: fp }, fromPgBytea(r.sig));
     });
-    if (vouched) next = seen.status === "changed" ? acceptChange(seen.store, c.userId, fp, "vouched") : seen.store;
+    if (!vouched) continue;
+    if (elsewhere) next = withTofuScope(seen.store, c.userId, tofuScopeOf(ctx!.scope, ctx!.scopeId));
+    else next = seen.status === "changed" ? acceptChange(seen.store, c.userId, fp, "vouched") : seen.store;
   }
   return next;
 }

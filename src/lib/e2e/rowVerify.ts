@@ -21,7 +21,7 @@ import { fromPgBytea } from "./bytes";
 import type { KeyValueStore } from "./deviceStore";
 import { fingerprint, verifySelf } from "./identity";
 import type { SignerRule } from "./rowFields";
-import { observe, type ObservedKey, type TrustStore } from "./trustStore";
+import { observe, ROW_TOFU, type ObservedKey, type TrustStore } from "./trustStore";
 
 export type IdentityRow = { id: string; user_id: string; x25519_pub: string; ed25519_pub: string; self_sig: string };
 
@@ -63,7 +63,8 @@ export function makeSignerBook(
       if (first !== undefined) return first === fp ? { userId: row.user_id, edPk: pub.edPk, status: "current" } : null;
       pinned.set(row.user_id, fp);
       const k: ObservedKey = { userId: row.user_id, identityId, pub, selfSig: fromPgBytea(row.self_sig) };
-      const seen = await observe(current, k, new Date(), "tofu");
+      // Marked as a row's: it never opens a key envelope (P11-7).
+      const seen = await observe(current, k, new Date(), "tofu", ROW_TOFU);
       if (seen.status === "new") {
         current = seen.store;
         await pin?.(seen.store).catch(() => undefined);

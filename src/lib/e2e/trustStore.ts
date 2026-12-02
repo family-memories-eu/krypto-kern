@@ -36,6 +36,14 @@ export type TrustOrigin = "confirmed" | "vouched" | "tofu";
 export type TrustEntry = TrustedKey & {
   firstSeen: string; // ISO
   origin?: TrustOrigin;
+  /**
+   * Where a first-use key was taken (P11-7, 02.12.2026): `scope:scopeId` of a
+   * key envelope (tofuScopeOf), or ROW_TOFU for a signed row. It opens envelopes
+   * only there — else a scope the device never held could bring in a server-made
+   * person whose "new version" another scope would then take. Absent on a
+   * "tofu" entry from before: valid everywhere, as it was.
+   */
+  tofuScopes?: string[];
   /** Safety code compared in person (design §5.5). */
   verified: boolean;
   /** A different key the server presented, awaiting a human decision. */
@@ -73,6 +81,8 @@ export async function observe(
   now = new Date(),
   /** Recorded on a NEW entry; an existing entry keeps its own (see withOrigin). */
   origin?: TrustOrigin,
+  /** Where a NEW "tofu" entry was taken (P11-7); an existing one: withTofuScope. */
+  tofuScope?: string,
 ): Promise<Observation> {
   if (!verifySelf(k.pub, k.userId, k.selfSig)) return { status: "invalid", store };
   const fp = await fingerprint(k.pub);
@@ -89,6 +99,7 @@ export async function observe(
       ...key,
       firstSeen: now.toISOString(),
       ...(origin ? { origin } : {}),
+      ...(origin === "tofu" && tofuScope ? { tofuScopes: [tofuScope] } : {}),
       verified: false,
       previous: [],
     };
@@ -166,7 +177,30 @@ function strongerOrigin(a: TrustOrigin | undefined, b: TrustOrigin | undefined):
 export function withOrigin(store: TrustStore, userId: string, origin: TrustOrigin): TrustStore {
   const e = store.entries[userId];
   if (!e || rankOf(e.origin) >= rankOf(origin)) return store;
-  return withEntry(store, userId, { ...e, origin });
+  const { tofuScopes: _t, ...rest } = e;
+  return withEntry(store, userId, { ...rest, origin });
+}
+
+/** The mark of a first use taken from a signed row (rowVerify.ts) — no key scope at all. */
+export const ROW_TOFU = "row";
+
+/** The mark of a first use taken from an envelope of this scope. */
+export const tofuScopeOf = (scope: string, scopeId: string) => `${scope}:${scopeId}`;
+
+/**
+ * Whether this entry's key may open envelopes of the scope marked `tag` (P11-7):
+ * anything but a first-use key taken somewhere else. Old "tofu" entries without
+ * a mark count everywhere (as before 02.12.2026).
+ */
+export function trustedIn(e: TrustEntry | undefined, tag: string): e is TrustEntry {
+  return !!e && (e.origin !== "tofu" || !e.tofuScopes || e.tofuScopes.includes(tag));
+}
+
+/** A first-use key, now also taken in the scope marked `tag` (a newcomer there too). */
+export function withTofuScope(store: TrustStore, userId: string, tag: string): TrustStore {
+  const e = store.entries[userId];
+  if (!e || e.origin !== "tofu" || !e.tofuScopes || e.tofuScopes.includes(tag)) return store;
+  return withEntry(store, userId, { ...e, tofuScopes: [...e.tofuScopes, tag] });
 }
 
 /**
@@ -231,10 +265,15 @@ export function mergeTrustStores(local: TrustStore, remote: TrustStore): TrustSt
       const { pendingChange: _drop, ...base } = l;
       const pending = l.pendingChange ?? r.pendingChange;
       const origin = strongerOrigin(l.origin, r.origin);
-      const { origin: _o, ...rest } = base;
+      const { origin: _o, tofuScopes: _t, ...rest } = base;
+      // Both first uses (else the origin would be stronger): the scopes of both —
+      // and one without a mark is valid everywhere, so the merge is too.
+      const tofuScopes =
+        origin === "tofu" && l.tofuScopes && r.tofuScopes ? [...new Set([...l.tofuScopes, ...r.tofuScopes])] : undefined;
       entries[userId] = {
         ...rest,
         ...(origin ? { origin } : {}),
+        ...(tofuScopes ? { tofuScopes } : {}),
         firstSeen: l.firstSeen < r.firstSeen ? l.firstSeen : r.firstSeen,
         verified: l.verified || r.verified,
         previous: [...new Set([...l.previous, ...r.previous])],
