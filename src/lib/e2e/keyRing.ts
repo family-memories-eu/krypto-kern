@@ -346,7 +346,10 @@ export type ScopeKeys = {
 // version (a rollback, or a restored database) gets no write; a SECOND, other
 // key for a version already seen is refused (a relabelled or re-made version).
 
-type KeyMemory = { high: number; commits: Record<string, string> };
+// `held`: the highest version this device has used as current with a key of its
+// own (not only read). A version above it (a rotation still waiting) never opens
+// through an earlier key — that key may be a thief's (P15-1/P15-2, 04.12.2026).
+type KeyMemory = { high: number; commits: Record<string, string>; held?: number };
 const memoryKey = (userId: string, scope: KeyScope, scopeId: string) => `keyver:${userId}:${scope}:${scopeId}`;
 
 async function keyCommitBytes(scope: KeyScope, scopeId: string, version: number, raw: Bytes): Promise<Bytes> {
@@ -545,10 +548,15 @@ export async function loadScopeKeys(
     if (keys.has(r.version) && (!entry || (entry.fingerprint !== fp && !entry.previous.includes(fp)))) continue;
     // An earlier key only for versions older than the current one AND not newer
     // than what this device has ever seen as current — and only to read (K-05).
+    // Also a version this device already held as current (its key is in the
+    // version memory, so no other key for it is ever taken): else a member who
+    // confirms the new key of the current version's creator loses that version —
+    // and nobody is left to hand it to the creator's new key (§28, 04.12.2026).
+    // Never a rotation that was still waiting (`held`), and not for a profile
+    // picture: initials until the person uploads a new one (KP-05).
     const oldKeyForOldVersion =
-      currentVersion !== null &&
-      r.version < currentVersion &&
-      (mem.high === 0 || r.version <= mem.high) &&
+      ((currentVersion !== null && r.version < currentVersion && (mem.high === 0 || r.version <= mem.high)) ||
+        (scope !== "avatar" && r.version <= (mem.held ?? 0) && !!mem.commits[String(r.version)])) &&
       !!entry?.previous.includes(fp);
     if (entry && entry.fingerprint === fp) await tryOpen(r, pub);
     else if (entry && oldKeyForOldVersion) await tryOpen(r, pub, true);
@@ -711,6 +719,7 @@ export async function loadScopeKeys(
   if (current !== null && current < mem.high) current = null; // turned back: no write
   else if (current !== null) mem.high = Math.max(mem.high, current);
   if (current !== null && readOnly.has(current)) current = null;
+  if (current !== null && keys.has(current)) mem.held = Math.max(mem.held ?? 0, current);
   await d.kv.set(memKey, mem);
   // Held once: never a newcomer here again, whatever the server leaves out later.
   if (keys.size > 0 && scope !== "avatar") await d.kv.set(heldKey, true);
@@ -1147,9 +1156,16 @@ export async function rowKeysOfRaw(
 export async function confirmPerson(d: RingDeps, ready: VaultReady, c: ConfirmCase): Promise<void> {
   if (c.reason === "sender") return confirmSender(d, ready, c);
   const held = await loadScopeKeys(d, ready, c.scope, c.scopeId);
-  const pending = (await pendingFor(d, c.scope, c.scopeId, waitingVersion(held.current, held.keys))).find(
+  let pending = (await pendingFor(d, c.scope, c.scopeId, waitingVersion(held.current, held.keys))).find(
     (r) => r.user_id === c.userId,
   );
+  // Or the rotation this device holds ahead of the current version (fillVersion's
+  // urgent card): someone who holds the current version but whom this device
+  // does not trust yet — after its own start over, everyone (§28, 04.12.2026).
+  const ahead = held.current === null ? [] : [...held.keys.keys()].filter((v) => v > held.current!);
+  if (!pending && ahead.length > 0) {
+    pending = (await pendingFor(d, c.scope, c.scopeId, Math.max(...ahead))).find((r) => r.user_id === c.userId);
+  }
   if (!pending || pending.identity_id !== c.identityId) throw new Error("confirmPerson: no longer pending");
   const pub = pubOf(pending);
   if ((await fingerprint(pub)) !== c.fingerprint) throw new Error("confirmPerson: key changed meanwhile");
