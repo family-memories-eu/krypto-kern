@@ -16,7 +16,8 @@ import { hpkeOpen, hpkeSeal } from "./hpke";
 import { sign, verify, type AccountKey, type PublicAccountKey } from "./identity";
 
 // "interview" (0211): one interview of „Fragen an …“, held by the family and its guest.
-export type KeyScope = "family" | "story" | "avatar" | "interview";
+// "answer" (0213): one private answer of „Fragen an …“, held only by recorder, narrator and trustee.
+export type KeyScope = "family" | "story" | "avatar" | "interview" | "answer";
 
 export type Envelope = {
   scope: KeyScope;

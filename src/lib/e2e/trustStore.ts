@@ -52,7 +52,118 @@ export type TrustEntry = TrustedKey & {
   previous: string[];
 };
 
-export type TrustStore = { version: 1; entries: Record<string, TrustEntry> };
+/**
+ * `seqs` (R6-1, sixth round): per „interview:chooser“ the highest trustee
+ * choice number my devices have seen signed — a property of me, not of one
+ * device, so it travels with the signed sync and only ever grows.
+ */
+export type TrustStore = {
+  version: 1;
+  entries: Record<string, TrustEntry>;
+  seqs?: Record<string, number>;
+  /**
+   * P10-1 (tenth round): per private answer, the origin signature one of my devices
+   * pinned once its first key matched (M-2) — so my FRESH device, to which a server
+   * shows a forged origin and hides my own first envelope, knows the real one.
+   * `CONFLICT` once two of my devices pinned different origins: then neither counts.
+   */
+  origins?: Record<string, string>;
+  /**
+   * §28 (point 4): per interview, the guest a human confirmed on one of my devices as
+   * THIS interview's guest (H4: card on her signed guest invitation, or a safety code
+   * compared as guest) — so my other devices know her too. `at`: when it was set;
+   * two of my devices that disagree keep the later human decision.
+   */
+  guests?: Record<string, KnownGuest>;
+  /**
+   * P14-2: per private answer, the family one of my devices saw its interview belong to while
+   * the interview was visible (noted when the origin is pinned, or when a released answer's
+   * interview is first read). Only this family's rule may follow once the interview is gone —
+   * never `stories.family_id` alone. `CONFLICT` once two of my devices noted different ones.
+   */
+  answerFamilies?: Record<string, string>;
+  /**
+   * §29 (P9-5 follow-up, 05.12.2026): per „interview:chooser“ the trustee choice one of my
+   * devices verified with the chooser's key of that day. Once her account withdrew that key
+   * (deletion), she can choose no more — this last choice my devices saw stays the one that
+   * counts here. The higher number wins; two different ones with the same number cancel.
+   */
+  choices?: Record<string, KnownChoice>;
+};
+
+/** A trustee choice as verified here (§29): its number, the trustee's key, the chooser's signing key. */
+export type KnownChoice = { seq: number; trustee: string; trusteeIdentity: string; signer: string; conflict?: true };
+
+export function choiceOf(store: TrustStore, key: string): KnownChoice | null {
+  const c = store.choices?.[key];
+  return c && !c.conflict && typeof c.seq === "number" && typeof c.trustee === "string" && typeof c.trusteeIdentity === "string" && typeof c.signer === "string"
+    ? c
+    : null;
+}
+
+const sameChoice = (a: KnownChoice, b: KnownChoice) =>
+  a.seq === b.seq && a.trustee === b.trustee && a.trusteeIdentity === b.trusteeIdentity && a.signer === b.signer;
+
+function mergeChoice(l: KnownChoice | undefined, r: KnownChoice): KnownChoice {
+  if (!l || r.seq > l.seq) return r;
+  if (r.seq < l.seq || l.conflict || sameChoice(l, r)) return l;
+  return { ...l, conflict: true };
+}
+
+/** §29: noted when verified; never below a higher number already noted. */
+export function withChoice(store: TrustStore, key: string, c: KnownChoice): TrustStore {
+  const had = store.choices?.[key];
+  const next = mergeChoice(had, c);
+  return next === had ? store : { ...store, choices: { ...(store.choices ?? {}), [key]: next } };
+}
+
+/** The guest of one interview as a human confirmed her (H4) — exactly this key. */
+export type KnownGuest = { userId: string; identityId: string; fingerprint: string; at?: string };
+
+export function guestOf(store: TrustStore, interviewId: string): KnownGuest | null {
+  const g = store.guests?.[interviewId];
+  return g && typeof g.userId === "string" && typeof g.identityId === "string" && typeof g.fingerprint === "string" ? g : null;
+}
+
+/** A human here said: this is the guest of the interview (replaces what was known — her decision). */
+export function withGuest(store: TrustStore, interviewId: string, g: KnownGuest, now = new Date()): TrustStore {
+  return { ...store, guests: { ...(store.guests ?? {}), [interviewId]: { ...g, at: now.toISOString() } } };
+}
+
+/** Two of my devices pinned different origins for one answer — neither is taken. */
+export const ORIGIN_CONFLICT = "!";
+
+export function originOf(store: TrustStore, storyId: string): string | undefined {
+  return store.origins?.[storyId];
+}
+
+export function withAnswerOrigin(store: TrustStore, storyId: string, originSig: string): TrustStore {
+  const had = originOf(store, storyId);
+  if (had === originSig || had === ORIGIN_CONFLICT) return store;
+  return { ...store, origins: { ...(store.origins ?? {}), [storyId]: had === undefined ? originSig : ORIGIN_CONFLICT } };
+}
+
+/** P14-2: the family my devices saw this answer's interview belong to (or `CONFLICT`). */
+export function answerFamilyOf(store: TrustStore, storyId: string): string | undefined {
+  const f = store.answerFamilies?.[storyId];
+  return typeof f === "string" ? f : undefined;
+}
+
+/** P14-2: noted once; a second, different family makes it `CONFLICT` (then none counts). */
+export function withAnswerFamily(store: TrustStore, storyId: string, familyId: string): TrustStore {
+  const had = answerFamilyOf(store, storyId);
+  if (had === familyId || had === ORIGIN_CONFLICT) return store;
+  return { ...store, answerFamilies: { ...(store.answerFamilies ?? {}), [storyId]: had === undefined ? familyId : ORIGIN_CONFLICT } };
+}
+
+export function seqOf(store: TrustStore, key: string): number {
+  return Number(store.seqs?.[key] ?? 0);
+}
+
+export function withSeq(store: TrustStore, key: string, n: number): TrustStore {
+  if (seqOf(store, key) >= n) return store;
+  return { ...store, seqs: { ...(store.seqs ?? {}), [key]: n } };
+}
 
 export function emptyTrustStore(): TrustStore {
   return { version: 1, entries: {} };
@@ -213,11 +324,28 @@ export function earnsSilentTrust(store: TrustStore, userId: string): boolean {
   return !!e && e.origin !== "tofu";
 }
 
-/** Safety code compared and matching (design §5.5). */
+/**
+ * Safety code compared and matching (design §5.5). That is a human saying yes on
+ * this device, so the key counts as confirmed from now on — a first-use or a
+ * vouched entry is raised (R3-4, Etappe 5 §16.4: a guest's device trusts nobody
+ * silently until she compared a code).
+ */
 export function markVerified(store: TrustStore, userId: string, expectedFingerprint: string): TrustStore {
   const e = store.entries[userId];
   if (!e || e.fingerprint !== expectedFingerprint) throw new Error("markVerified: fingerprint mismatch");
-  return withEntry(store, userId, { ...e, verified: true });
+  return withEntry(store, userId, { ...e, verified: true, origin: "confirmed" });
+}
+
+/**
+ * Whether this device knows the person's CURRENT key from its own check (§16.4):
+ * a human said yes here (card or safety code), or the entry predates the
+ * origins (P1-1). Neither a vouch by someone else nor a first use counts, and
+ * never while a different key waits for a decision. The one test for keys that
+ * may name holders of a private answer.
+ */
+export function confirmedHere(store: TrustStore, userId: string): boolean {
+  const e = store.entries[userId];
+  return !!e && !e.pendingChange && (e.origin === "confirmed" || e.origin === undefined);
 }
 
 /**
@@ -296,5 +424,43 @@ export function mergeTrustStores(local: TrustStore, remote: TrustStore): TrustSt
       entries[userId] = { ...l, pendingChange: { ...key, seen: r.firstSeen } };
     }
   }
-  return { version: 1, entries };
+  const seqs: Record<string, number> = { ...(local.seqs ?? {}) };
+  for (const [k, n] of Object.entries(remote.seqs ?? {})) seqs[k] = Math.max(Number(seqs[k] ?? 0), Number(n) || 0);
+  // P10-1: a pinned origin travels to my other devices; two different ones cancel each other.
+  const origins: Record<string, string> = { ...(local.origins ?? {}) };
+  for (const [k, v] of Object.entries(remote.origins ?? {})) {
+    if (typeof v !== "string") continue;
+    origins[k] = origins[k] === undefined || origins[k] === v ? v : ORIGIN_CONFLICT;
+  }
+  // P14-2: the family noted for an answer travels like its origin; two different ones cancel.
+  const answerFamilies: Record<string, string> = { ...(local.answerFamilies ?? {}) };
+  for (const [k, v] of Object.entries(remote.answerFamilies ?? {})) {
+    if (typeof v !== "string") continue;
+    answerFamilies[k] = answerFamilies[k] === undefined || answerFamilies[k] === v ? v : ORIGIN_CONFLICT;
+  }
+  // §29: a noted trustee choice travels too — the higher number wins, a disagreement cancels.
+  const choices: Record<string, KnownChoice> = { ...(local.choices ?? {}) };
+  for (const [k, c] of Object.entries(remote.choices ?? {})) {
+    if (c && typeof c.seq === "number" && typeof c.trustee === "string" && typeof c.trusteeIdentity === "string" && typeof c.signer === "string") {
+      choices[k] = mergeChoice(choices[k], c);
+    }
+  }
+  // §28: a guest known on my other device travels too; two different ones — the later
+  // human decision wins (a replayed older state never overrides a newer one here).
+  const guests: Record<string, KnownGuest> = { ...(local.guests ?? {}) };
+  for (const [k, g] of Object.entries(remote.guests ?? {})) {
+    const r = guestOf(remote, k);
+    if (!r) continue;
+    const l = guests[k];
+    if (!l || ((r.at ?? "") > (l.at ?? "") && (r.userId !== l.userId || r.identityId !== l.identityId || r.fingerprint !== l.fingerprint))) guests[k] = g;
+  }
+  return {
+    version: 1,
+    entries,
+    ...(Object.keys(seqs).length > 0 ? { seqs } : {}),
+    ...(Object.keys(origins).length > 0 ? { origins } : {}),
+    ...(Object.keys(guests).length > 0 ? { guests } : {}),
+    ...(Object.keys(answerFamilies).length > 0 ? { answerFamilies } : {}),
+    ...(Object.keys(choices).length > 0 ? { choices } : {}),
+  };
 }

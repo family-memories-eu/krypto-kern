@@ -1,7 +1,7 @@
 {
   "source": "Family Memories app (private repository)",
-  "sourceCommit": "f116086634296d6e5fa7ddcddd2348ad7907fbe2",
-  "sourceCommitDate": "2026-12-04T23:55:39+01:00",
+  "sourceCommit": "128c3945643ef0f4b5160cd0607477d42b5f2a05",
+  "sourceCommitDate": "2026-12-08T13:51:21+01:00",
   "files": {
     "src/lib/e2e/akWrap.ts": {
       "sha256": "543362a471eaa4f8391ca3b40a91c8855a88a104c81d3b32f1826649094c16bf"
@@ -16,7 +16,7 @@
       "sha256": "3104134efa766d86aa44507fbac7bbe0564145630a95c0987e40cb9523602465"
     },
     "src/lib/e2e/envelope.ts": {
-      "sha256": "86f345104bd7e3e6dfb514d03bdbce1d509b03158cd6dc444b599a1342bc601a"
+      "sha256": "74e8f8c68cb6d10d07b1ca2e3f0bbd9b69c6211168a07d8986cb768dd169d079"
     },
     "src/lib/e2e/hpke.ts": {
       "sha256": "4411f7c5dba7226c2fa94a155368d104c8c65b58a4f3fd6eafec2d4be5f66d43"
@@ -25,7 +25,7 @@
       "sha256": "29e046b789cfced58cd95c10417344d722641c4dafbe68bb4e2115eea1eb1085"
     },
     "src/lib/e2e/keyRing.ts": {
-      "sha256": "930fca48c186246e014502ba77da91db90a1fb58783ad9220bd7dfb2a706e325"
+      "sha256": "b9650c5fb6c1d00a7d0857fcd66d28791dad2d2f77365fa29f2303d2bc606b57"
     },
     "src/lib/e2e/linkSig.ts": {
       "sha256": "f81c04b1429a13f489b7ee8509adf3bdae49a3787db5afc801e507cf726a579d"
@@ -37,7 +37,7 @@
       "sha256": "fca6e764ef2e8aad10792d33eff7966f6a640ae4f8b0371d06b1bf91e1dfc03e"
     },
     "src/lib/e2e/objectKey.ts": {
-      "sha256": "5d3d4f183c8f1ac845fb74fde5bb7d7eb154267fae4e0901d3491b203e1fccd8"
+      "sha256": "3568d3a1429a25339950f21de69d8658cc8639b3ce3d00ec4db9783f0b0b835d"
     },
     "src/lib/e2e/recoveryCode.ts": {
       "sha256": "75aca1dfa2274db6d9a01087840d8f8a787beff6de90c24d84cf5cdb5d07be2f"
@@ -52,16 +52,16 @@
       "sha256": "31cb843c9d65713b1e294369e69b8e3573c124dfb1f38e9716ffcdf584be4e99"
     },
     "src/lib/e2e/rowOpen.ts": {
-      "sha256": "3cb7f0f6636548e8decacdc5aa34deb9961e17789e4af130bb296c51f156c873"
+      "sha256": "a5dc9b208296f51dd1f6c894c1dd813136b438957eb0004b1fc1cbd3c77fbc7d"
     },
     "src/lib/e2e/rowsV2Switch.ts": {
       "sha256": "6b01dd8192eed4156b510437cf0d3cd1723802529a2a90721f97bd38fb1f293e"
     },
     "src/lib/e2e/rowVerify.ts": {
-      "sha256": "ad4a6aebcd05a647ac8ea0987c8d3b406166f2eea55d5e6bcbb887df95001028"
+      "sha256": "2fc3c5eff6fa2f3e50eb4ed74f2844be4e8dec71c27cd7bd9b8c9c1bc887c3a1"
     },
     "src/lib/e2e/statements.ts": {
-      "sha256": "81c6a15b95b18782e261eec20eab5390c2e468a5c5098b06e4bd1faca843d3f7"
+      "sha256": "6fae0d992004e54c00583ef993b082765429d264fee52f1a79a13faa43ff3331"
     },
     "src/lib/e2e/tagIndex.ts": {
       "sha256": "dee7d9602e457d88b2b21f74af7469984363a482eeab19f64259455683dcd78c"
@@ -70,7 +70,7 @@
       "sha256": "9e7259b7f871d0e219f96ca1366189ffcfce6f1ae4b7457b4b379f56942c0c98"
     },
     "src/lib/e2e/trustStore.ts": {
-      "sha256": "8f17c79a36114498364a18d7bedd1c8a9c2250f200bb6bf4c1df9ea4b4fda89c"
+      "sha256": "90280ede8ffd68bbc7246771f5a3fcc2aa7587690fc986dbb2352091d7351035"
     },
     "src/lib/e2e/vault.ts": {
       "sha256": "66026bd192d25fa058a96d336b24bb30497f712257ab463df5f051865b941915"

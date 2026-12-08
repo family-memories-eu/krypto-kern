@@ -29,6 +29,7 @@ import {
   hkdf,
   importAesKey,
   randomBytes,
+  sha256,
   toB64url,
   utf8,
   type Bytes,
@@ -112,7 +113,7 @@ export function verifyScopeVouch(voucherPub: PublicAccountKey, v: ScopeVouchStat
  * key (keyRing.ts). A recipient takes only a key that matches, whoever sealed
  * the envelope: a member slipping in another key for a newcomer gets nowhere.
  */
-export type KeyCommitStatement = { scope: "family" | "story" | "avatar" | "interview"; scopeId: string; version: number; commit: Uint8Array };
+export type KeyCommitStatement = { scope: "family" | "story" | "avatar" | "interview" | "answer"; scopeId: string; version: number; commit: Uint8Array };
 const CTX_KEY_COMMIT = "fm/key-commit-sig/v1";
 
 export function signKeyCommit(creatorAk: AccountKey, c: KeyCommitStatement): Bytes {
@@ -218,7 +219,197 @@ export async function openPairingTransfer(args: {
   };
 }
 
+// --- Private answers („Fragen an …“ Etappe 5, docs/fragen-an-etappe5-entwurf.md §16) ---
+// A private answer is a scope of its own (`answer`, 0213) held only by the
+// holders its ORIGIN names. Its key goes to them WITHOUT a card only on these
+// signed statements — never on what the server claims. Fields that are absent
+// are "" (no narrator, a removed trustee), never left out.
+
+/**
+ * „This private answer belongs to this interview; I recorded it, and this key is
+ * its narrator (or none)“ — signed by the recorder when the answer is made (§16.2).
+ * It fixes the holders: a guest invited later is named in no earlier origin (R3-1).
+ * `trusteeSeq`: the chooser's trustee choice number when it was made (M1, review
+ * round 4) — no lower choice ever counts for this answer, whatever a server shows
+ * a fresh device later.
+ */
+export type AnswerOriginStatement = {
+  storyId: string;
+  interviewId: string;
+  recorder: string;
+  recorderIdentity: string;
+  narrator: string;
+  narratorIdentity: string;
+  narratorFingerprint: string;
+  trusteeSeq: number;
+  /**
+   * P10-1 (tenth round): the commitment of the answer's FIRST key (version 1),
+   * made before the origin is signed. Every device checks it against the key it
+   * actually opens — a member who signs an origin of her own for someone else's
+   * answer never holds that key.
+   */
+  firstKeyCommit: Uint8Array;
+};
+const CTX_ANSWER_ORIGIN = "fm/answer-origin/v3";
+
+function originFields(s: AnswerOriginStatement) {
+  return [
+    s.storyId,
+    s.interviewId,
+    s.recorder,
+    s.recorderIdentity,
+    s.narrator,
+    s.narratorIdentity,
+    s.narratorFingerprint,
+    s.trusteeSeq,
+    s.firstKeyCommit,
+  ] as const;
+}
+
+export function signAnswerOrigin(recorderAk: AccountKey, s: AnswerOriginStatement): Bytes {
+  return sign(recorderAk.edSk, CTX_ANSWER_ORIGIN, ...originFields(s));
+}
+
+export function verifyAnswerOrigin(recorderPub: PublicAccountKey, s: AnswerOriginStatement, sig: Uint8Array): boolean {
+  return verify(recorderPub.edPk, sig, CTX_ANSWER_ORIGIN, ...originFields(s));
+}
+
+const CTX_ANSWER_ID = "fm/answer-id/v1";
+
+/**
+ * P11-2 to P11-4 (eleventh round): a private answer's id IS its origin — a UUIDv8
+ * from a hash over every origin field but the id itself, the first key's
+ * commitment included. The recording device makes the id this way, every device
+ * recomputes it: one id, one origin. A forged origin (another recorder, another
+ * first key) is another answer, to which no real envelope is bound.
+ */
+export async function answerIdFor(s: Omit<AnswerOriginStatement, "storyId">): Promise<string> {
+  const h = await sha256(
+    encodeFields(
+      CTX_ANSWER_ID,
+      s.interviewId,
+      s.recorder,
+      s.recorderIdentity,
+      s.narrator,
+      s.narratorIdentity,
+      s.narratorFingerprint,
+      s.trusteeSeq,
+      s.firstKeyCommit,
+    ),
+  );
+  const b = h.slice(0, 16);
+  b[6] = (b[6] & 0x0f) | 0x80; // version 8
+  b[8] = (b[8] & 0x3f) | 0x80; // RFC 9562 variant
+  const hex = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * „Number `seq` of MY trustee choices in this interview: this key“ — signed by
+ * the chooser of the answers it applies to (their narrator, without one their
+ * recorder; G1). A device takes no lower number than it has seen per chooser
+ * (replay of an earlier, removed trustee).
+ */
+export type AnswerTrusteeStatement = { interviewId: string; seq: number; trustee: string; trusteeIdentity: string; fingerprint: string };
+const CTX_ANSWER_TRUSTEE = "fm/answer-trustee/v1";
+
+export function signAnswerTrustee(signerAk: AccountKey, s: AnswerTrusteeStatement): Bytes {
+  return sign(signerAk.edSk, CTX_ANSWER_TRUSTEE, s.interviewId, s.seq, s.trustee, s.trusteeIdentity, s.fingerprint);
+}
+
+export function verifyAnswerTrustee(signerPub: PublicAccountKey, s: AnswerTrusteeStatement, sig: Uint8Array): boolean {
+  return verify(signerPub.edPk, sig, CTX_ANSWER_TRUSTEE, s.interviewId, s.seq, s.trustee, s.trusteeIdentity, s.fingerprint);
+}
+
+/**
+ * „Yes, I am the trustee of this chooser's choice number `seq`“ (M5) — signed by
+ * the trustee with the very key the choice names. It names the chooser, so the
+ * server cannot move a yes given to one chooser onto another's choice (§16.3).
+ */
+export type AnswerTrusteeAcceptStatement = { interviewId: string; chooser: string; seq: number; trustee: string; trusteeIdentity: string };
+const CTX_ANSWER_TRUSTEE_ACCEPT = "fm/answer-trustee-accept/v2";
+
+export function signAnswerTrusteeAccept(trusteeAk: AccountKey, s: AnswerTrusteeAcceptStatement): Bytes {
+  return sign(trusteeAk.edSk, CTX_ANSWER_TRUSTEE_ACCEPT, s.interviewId, s.chooser, s.seq, s.trustee, s.trusteeIdentity);
+}
+
+export function verifyAnswerTrusteeAccept(trusteePub: PublicAccountKey, s: AnswerTrusteeAcceptStatement, sig: Uint8Array): boolean {
+  return verify(trusteePub.edPk, sig, CTX_ANSWER_TRUSTEE_ACCEPT, s.interviewId, s.chooser, s.seq, s.trustee, s.trusteeIdentity);
+}
+
+/**
+ * „I, its narrator, confirm this origin“ (R6-5, sixth round) — over the exact
+ * origin signature. A fresh device of the recorder (after „Neu anfangen“), that
+ * cannot check her old key itself, takes the origin through the narrator it
+ * knows as this interview's guest.
+ */
+export type AnswerOriginAckStatement = { storyId: string; interviewId: string; originSig: Uint8Array };
+const CTX_ANSWER_ORIGIN_ACK = "fm/answer-origin-ack/v1";
+
+export function signAnswerOriginAck(narratorAk: AccountKey, s: AnswerOriginAckStatement): Bytes {
+  return sign(narratorAk.edSk, CTX_ANSWER_ORIGIN_ACK, s.storyId, s.interviewId, s.originSig);
+}
+
+export function verifyAnswerOriginAck(narratorPub: PublicAccountKey, s: AnswerOriginAckStatement, sig: Uint8Array): boolean {
+  return verify(narratorPub.edPk, sig, CTX_ANSWER_ORIGIN_ACK, s.storyId, s.interviewId, s.originSig);
+}
+
+/**
+ * „I release this private answer to its interview“ — signed by its narrator;
+ * once she has no access any more, by the trustee or the recorder (F4, N-12).
+ * Only then does a holder's device hand the answer's key on the way it hands on
+ * the interview's; the server's released_at alone moves nothing.
+ */
+export type AnswerReleaseStatement = { storyId: string; interviewId: string };
+const CTX_ANSWER_RELEASE = "fm/answer-release/v1";
+
+export function signAnswerRelease(signerAk: AccountKey, s: AnswerReleaseStatement): Bytes {
+  return sign(signerAk.edSk, CTX_ANSWER_RELEASE, s.storyId, s.interviewId);
+}
+
+export function verifyAnswerRelease(signerPub: PublicAccountKey, s: AnswerReleaseStatement, sig: Uint8Array): boolean {
+  return verify(signerPub.edPk, sig, CTX_ANSWER_RELEASE, s.storyId, s.interviewId);
+}
+
 // --- Tag blind index ------------------------------------------------------------
 // Lives in ./tagIndex (light: no HPKE, no curves), so the tag writes may import
 // it statically. Re-exported here for the existing importers.
 export { normalizeTag, tagIndex, tagIndexKey } from "./tagIndex";
+
+/**
+ * „This release held when my device checked it“ (P8-1, eighth round) — over the
+ * exact release signature, by a holder whose device verified the release against
+ * the state of its day. A fresh device for which that state has moved on (the
+ * releaser started over, the narrator was invited again, the trustee changed)
+ * takes the release through someone it trusts — for READING only, never to hand
+ * the key on. It covers the origin too (P9-4): with the recorder's account gone,
+ * a new member who never knew her still learns which answer was released.
+ */
+export type AnswerReleaseAckStatement = { storyId: string; interviewId: string; originSig: Uint8Array; releaseSig: Uint8Array };
+const CTX_ANSWER_RELEASE_ACK = "fm/answer-release-ack/v1";
+
+export function signAnswerReleaseAck(ak: AccountKey, s: AnswerReleaseAckStatement): Bytes {
+  return sign(ak.edSk, CTX_ANSWER_RELEASE_ACK, s.storyId, s.interviewId, s.originSig, s.releaseSig);
+}
+
+export function verifyAnswerReleaseAck(pub: PublicAccountKey, s: AnswerReleaseAckStatement, sig: Uint8Array): boolean {
+  return verify(pub.edPk, sig, CTX_ANSWER_RELEASE_ACK, s.storyId, s.interviewId, s.originSig, s.releaseSig);
+}
+
+/**
+ * „This account key of mine signs nothing any more“ (P9-5, §28) — signed by the key
+ * itself when its account is deleted. Its public half may stay as a tombstone (P8-4)
+ * to CHECK what it signed back then; a device that sees this revocation gives it no
+ * authority for anything new (a release, a choice) — so a thief with the old device
+ * and a server cannot use it.
+ */
+export type KeyRevokeStatement = { userId: string; identityId: string };
+const CTX_KEY_REVOKE = "fm/key-revoke/v1";
+
+export function signKeyRevoke(ak: AccountKey, s: KeyRevokeStatement): Bytes {
+  return sign(ak.edSk, CTX_KEY_REVOKE, s.userId, s.identityId);
+}
+
+export function verifyKeyRevoke(pub: PublicAccountKey, s: KeyRevokeStatement, sig: Uint8Array): boolean {
+  return verify(pub.edPk, sig, CTX_KEY_REVOKE, s.userId, s.identityId);
+}

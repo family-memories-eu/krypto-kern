@@ -92,6 +92,14 @@ export type SignerContext = {
   members: ReadonlySet<string>;
   /** The scope's current key version (null: unknown → previous keys refused). */
   currentVersion: number | null;
+  /**
+   * P8-4 (Alex 01.12.2026): in a private answer's scope, its recorder as the
+   * signed origin proves her. A row whose author column an account deletion
+   * emptied (0026) expects her — the owner, who would take such rows over
+   * elsewhere, never holds a private answer. A server emptying the column on
+   * purpose gains nothing: the expected author is the same proven person.
+   */
+  answerRecorder?: string;
 };
 
 export function signerAllowed(

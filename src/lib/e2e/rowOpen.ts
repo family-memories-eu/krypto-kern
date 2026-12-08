@@ -120,9 +120,12 @@ export async function openSealed(
     // The author sealed inside must be the row's: the server cannot hand a text
     // to someone else. A column emptied by an account deletion (0026) does not
     // match either — such rows wait for the owner to take them over (Bestand).
-    if (opened.author !== sealed.author) return UNVERIFIED;
+    // P8-4: in a private answer nobody can take them over, so there the recorder
+    // its signed origin proves is the expected author instead (rowVerify.ts).
+    const author = sealed.author === "" && check.ctx.answerRecorder ? check.ctx.answerRecorder : sealed.author;
+    if (opened.author !== author) return UNVERIFIED;
     const signer = { userId: opened.signer.userId, status: status.get(opened.signer.identityId) ?? "previous" };
-    const row = { author: sealed.author, keyVersion: sealed.v, legacy: opened.legacy };
+    const row = { author, keyVersion: sealed.v, legacy: opened.legacy };
     if (!signerAllowed(ROW_V2[at.table].signers, signer, row, check.ctx)) return UNVERIFIED;
     if (check.revisions.seeV2(at.table, at.rowId, opened.rev) === "rollback") return UNVERIFIED;
     return { state: "open", fields: opened.fields, signedBy: opened.signer.userId };
