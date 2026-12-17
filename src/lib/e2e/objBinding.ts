@@ -7,8 +7,9 @@
 //
 //   obj: { <role>: <b64url SHA-256 of the stored ciphertext> }
 //
-// roles: full, thumb (photo; a video's poster), blocks (a video's block list),
-// audio (story, chapter), cover, logo (family head).
+// roles: full, thumb (photo; a video's poster), medium (a photo's card size,
+// 17.12.2026), blocks (a video's block list), audio (story, chapter), cover,
+// logo (family head).
 //
 // The check sits in ONE place instead of in every reader: objectKeyFor (the
 // only source of object keys for reading) ties each key to its row here, the
@@ -26,7 +27,7 @@
 
 import { sha256, toB64url } from "@/lib/e2e/bytes";
 
-export const OBJ_ROLES = ["full", "thumb", "blocks", "audio", "cover", "logo"] as const;
+export const OBJ_ROLES = ["full", "thumb", "medium", "blocks", "audio", "cover", "logo"] as const;
 export type ObjRole = (typeof OBJ_ROLES)[number];
 export type ObjHashes = Partial<Record<ObjRole, string>>;
 
