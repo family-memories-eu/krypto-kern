@@ -31,6 +31,8 @@ export const ROW_COLUMNS = {
   // (chosen chips, the Steckbrief's short answer).
   interviews: {},
   interview_answers: {},
+  // Own questions (0233, N2): one row each, one sealed field `question`.
+  interview_questions: {},
 } as const;
 
 export type SealedTable = keyof typeof ROW_COLUMNS;
@@ -91,6 +93,10 @@ export const ROW_V2 = {
   // An answer binds where it belongs and what it is: the server cannot move it
   // to another question or interview, flip answered/skipped, or swap the story.
   interview_answers: { refs: ["interview_id", "question_key", "state", "story_id"], author: "recorded_by", signers: "authorOrOwner" },
+  // An own question (0233, N2) is its suggester's — a viewer too — or the owner's
+  // (and the interview's keeper, who is among the owners for this scope). It binds
+  // its interview: the server cannot move it into another one unnoticed.
+  interview_questions: { refs: ["interview_id"], author: "created_by", signers: "authorOrOwner" },
   content_translations: {
     refs: ["source_table", "source_id", "source_column", "target_locale"],
     author: null,
